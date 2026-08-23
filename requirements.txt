@@ -2,3 +2,5 @@ supabase==2.*
 google-genai==2.*
 pytest==8.*
 python-dotenv==1.*
+playwright
+requests
