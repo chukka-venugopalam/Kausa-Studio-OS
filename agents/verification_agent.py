@@ -25,20 +25,26 @@ class VerificationAgent(BaseAgent):
         prompt = template.replace("[CLAIM]", claim)
         draft = call_gemini(prompt)
 
+        # Append to whatever sources already exist (idea_agent.py seeds real
+        # ones at creation time) instead of clobbering them -- sources is a
+        # jsonb array of {type, url_or_ref} per schema.sql, not free text.
+        existing = self.db.table("chains").select("sources").eq("id", chain_id).execute()
+        sources = (existing.data[0].get("sources") or []) if existing.data else []
+        sources.append({"type": "verification_agent_draft", "url_or_ref": draft})
+
         wiki = self._fetch_wikipedia_crosscheck(claim)
-        combined = draft
-        if wiki:
-            combined += (
-                f"\n\n---\nWikipedia cross-check ({wiki['title']}):\n"
-                f"{wiki['extract']}\nSource: {wiki['url']}"
-            )
+        if wiki and wiki.get("url"):
+            sources.append({
+                "type": f"wikipedia_crosscheck: {wiki['title']}",
+                "url_or_ref": f"{wiki['url']} -- {wiki['extract']}",
+            })
 
         self.db.table("chains").update({
-            "sources": combined,
+            "sources": sources,
             "verification_status": "pending",
         }).eq("id", chain_id).execute()
 
-        return {"chain_id": chain_id, "draft_verification": combined}
+        return {"chain_id": chain_id, "draft_verification": sources}
 
     def _fetch_wikipedia_crosscheck(self, claim: str):
         try:
