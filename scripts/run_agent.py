@@ -7,6 +7,7 @@ once there are more than two agents to dispatch.
 from dotenv import load_dotenv
 load_dotenv()
 
+import json
 import os
 
 from lib.supabase_client import get_client
@@ -16,14 +17,9 @@ from agents.script_agent import ScriptAgent
 from agents.archiving_agent import ArchivingAgent
 from agents.experimentation_agent import ExperimentationAgent
 from agents.publishing_agent import PublishingAgent
-
-# NOT wired here yet, on purpose: analytics_agent (needs platform_metrics: dict),
-# visual_agent (needs chain: dict), comment_mining_agent (needs comments: list).
-# All three take a required dict/list, not flat strings -- dispatching them from
-# a GitHub Actions env var needs a real decision (JSON-encode into one env var
-# and json.loads it here? call them a different way entirely, e.g. chained
-# in-process after script_agent instead of via a fresh dispatch?) rather than a
-# guess. Flagged for Venugopal, not yet resolved.
+from agents.visual_agent import VisualAgent
+from agents.analytics_agent import AnalyticsAgent
+from agents.comment_mining_agent import CommentMiningAgent
 
 
 def get_or_create_brand_id() -> str:
@@ -78,6 +74,33 @@ def run_publishing_agent(brand_id: str):
     )
 
 
+def run_visual_agent(brand_id: str):
+    # No chain/script_text env vars needed -- VisualAgent looks both up
+    # from Supabase via production_id (see agents/visual_agent.py).
+    kwargs = {"production_id": os.environ["PRODUCTION_ID"]}
+    template_style = os.environ.get("TEMPLATE_STYLE")
+    if template_style:
+        kwargs["template_style"] = template_style
+    return VisualAgent(brand_id=brand_id).run(**kwargs)
+
+
+def run_analytics_agent(brand_id: str):
+    # platform_metrics is fresh data from the YouTube/Instagram APIs, not
+    # anything already in Supabase -- has to arrive as a payload, not an id.
+    return AnalyticsAgent(brand_id=brand_id).run(
+        episode_id=os.environ["EPISODE_ID"],
+        platform_metrics=json.loads(os.environ["PLATFORM_METRICS_JSON"]),
+    )
+
+
+def run_comment_mining_agent(brand_id: str):
+    # Same story as analytics: comments come fresh from the platform, not Supabase.
+    return CommentMiningAgent(brand_id=brand_id).run(
+        comments=json.loads(os.environ["COMMENTS_JSON"]),
+        series_id=os.environ.get("SERIES_ID") or None,
+    )
+
+
 DISPATCH = {
     "verification_agent": run_verification_agent,
     "idea_agent": run_idea_agent,
@@ -85,6 +108,9 @@ DISPATCH = {
     "archiving_agent": run_archiving_agent,
     "experimentation_agent": run_experimentation_agent,
     "publishing_agent": run_publishing_agent,
+    "visual_agent": run_visual_agent,
+    "analytics_agent": run_analytics_agent,
+    "comment_mining_agent": run_comment_mining_agent,
 }
 
 
