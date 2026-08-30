@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       agent:
-        description: "Which agent to run"
+        description: "verification_agent | idea_agent | script_agent | archiving_agent | experimentation_agent | publishing_agent"
         required: true
         default: "verification_agent"
       chain_id:
@@ -14,6 +14,22 @@ on:
       claim:
         required: false
       series_name:
+        required: false
+      production_id:
+        required: false
+      chain_summary:
+        required: false
+      title:
+        required: false
+      youtube_url:
+        required: false
+      instagram_url:
+        required: false
+      video_path:
+        required: false
+      thumbnail_path:
+        required: false
+      description:
         required: false
 
 jobs:
@@ -30,8 +46,17 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
           AGENT_NAME: ${{ github.event.client_payload.agent || inputs.agent }}
           CHAIN_ID: ${{ github.event.client_payload.chain_id || inputs.chain_id }}
           CLAIM: ${{ github.event.client_payload.claim || inputs.claim }}
           SERIES_NAME: ${{ github.event.client_payload.series_name || inputs.series_name }}
+          PRODUCTION_ID: ${{ github.event.client_payload.production_id || inputs.production_id }}
+          CHAIN_SUMMARY: ${{ github.event.client_payload.chain_summary || inputs.chain_summary }}
+          TITLE: ${{ github.event.client_payload.title || inputs.title }}
+          YOUTUBE_URL: ${{ github.event.client_payload.youtube_url || inputs.youtube_url }}
+          INSTAGRAM_URL: ${{ github.event.client_payload.instagram_url || inputs.instagram_url }}
+          VIDEO_PATH: ${{ github.event.client_payload.video_path || inputs.video_path }}
+          THUMBNAIL_PATH: ${{ github.event.client_payload.thumbnail_path || inputs.thumbnail_path }}
+          DESCRIPTION: ${{ github.event.client_payload.description || inputs.description }}
         run: python -m scripts.run_agent

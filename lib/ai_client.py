@@ -16,7 +16,7 @@ import time
 from google import genai
 
 MAX_RETRIES = 5
-DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash")
+DEFAULT_MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.6-flash"
 
 
 def call_gemini(prompt: str, model: str = DEFAULT_MODEL) -> str:
