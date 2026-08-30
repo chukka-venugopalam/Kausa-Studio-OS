@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; background: #0F172A; width: 1920px; height: 1080px; overflow: hidden; font-family: -apple-system, "Segoe UI", sans-serif; position: relative; }
+
+  .particle {
+    position: absolute; border-radius: 50%; background: #d4af37; opacity: 0;
+    animation: drift linear infinite; z-index: 1;
+  }
+  @keyframes drift {
+    0% { transform: translateY(0) translateX(0); opacity: 0; }
+    10% { opacity: 0.3; }
+    90% { opacity: 0.3; }
+    100% { transform: translateY(-100px) translateX(25px); opacity: 0; }
+  }
+
+  .vignette {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(6,10,20,0.65) 100%);
+    pointer-events: none; z-index: 6;
+  }
+
+  .scene {
+    width: 100%; height: 100%; transform-origin: center center;
+    animation: slowzoom 24s ease-in-out infinite alternate;
+    position: relative; z-index: 2;
+  }
+  svg { width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
+
+  /* Thread sits behind the glass panels -- it should read as visible
+     THROUGH the translucency, not stop at the panel's edge. */
+  .thread-path { fill: none; stroke: #d4af37; stroke-width: 5; stroke-dasharray: 2000; stroke-dashoffset: 2000; }
+
+  .glass-node {
+    position: absolute; width: 130px; height: 130px;
+    transform: translate(-50%, -50%) scale(0.75);
+    opacity: 0; z-index: 3;
+    transition: opacity 0.6s, transform 0.7s cubic-bezier(.34,1.2,.64,1);
+  }
+  .glass-node.shown { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  /* Circular clip applies only to this inner wrapper (for the shine
+     sweep) -- NOT to .glass-node itself, so the label below it (a
+     sibling, not a child of this wrapper) never gets clipped too. */
+  .node-glass-inner {
+    position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
+    background: rgba(255,255,255,0.10);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border: 2px solid #2a9d8f;
+    box-shadow: 0 0 26px #2a9d8f, 0 8px 32px rgba(0,0,0,0.35);
+  }
+  .glass-node.shown { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  .node-shine {
+    position: absolute; top: -50%; left: -60%; width: 40%; height: 200%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,0.55), transparent);
+    transform: skewX(-20deg) translateX(-150%);
+  }
+  .glass-node.shown .node-shine { animation: nodesweep 1.1s ease-out 0.15s 1; }
+  @keyframes nodesweep { to { transform: skewX(-20deg) translateX(350%); } }
+
+  .node-label {
+    position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+    width: 220px; margin-top: 12px; text-align: center;
+    color: white; font-size: 27px; font-weight: 600; line-height: 1.25;
+    text-shadow: 0 0 10px #0F172A, 0 0 10px #0F172A;
+    opacity: 0; transition: opacity 0.6s;
+  }
+  .glass-node.shown .node-label { opacity: 1; }
+
+  #caption {
+    position: absolute; bottom: 90px; left: 0; width: 100%; text-align: center;
+    color: white; font-size: 40px; font-weight: 600; padding: 0 200px; box-sizing: border-box;
+    text-shadow: 0 0 14px #0F172A, 0 0 14px #0F172A, 0 0 14px #0F172A;
+    opacity: 0; transition: opacity 0.6s; z-index: 7;
+  }
+
+  @keyframes slowzoom { from { transform: scale(1); } to { transform: scale(1.05); } }
+</style>
+</head>
+<body>
+  <div class="particle" style="left:12%; top:70%; width:6px; height:6px; animation-duration:9s; animation-delay:0s;"></div>
+  <div class="particle" style="left:22%; top:20%; width:4px; height:4px; animation-duration:11s; animation-delay:1.5s;"></div>
+  <div class="particle" style="left:35%; top:85%; width:5px; height:5px; animation-duration:8s; animation-delay:3s;"></div>
+  <div class="particle" style="left:60%; top:75%; width:6px; height:6px; animation-duration:10s; animation-delay:2.3s;"></div>
+  <div class="particle" style="left:80%; top:80%; width:5px; height:5px; animation-duration:12s; animation-delay:1s;"></div>
+  <div class="particle" style="left:88%; top:30%; width:4px; height:4px; animation-duration:8.5s; animation-delay:2.8s;"></div>
+  <div class="particle" style="left:55%; top:50%; width:5px; height:5px; animation-duration:10.5s; animation-delay:0.4s;"></div>
+  <div class="particle" style="left:5%; top:60%; width:3px; height:3px; animation-duration:12.5s; animation-delay:2s;"></div>
+
+  <div class="scene">
+    <svg viewBox="0 0 1920 1080">
+      <path class="thread-path" id="thread" d="M 200,540 Q 700,420 960,540 Q 1220,660 1720,540" />
+    </svg>
+
+    <div class="glass-node" id="node1" style="left:10.417%; top:50%;">
+      <div class="node-glass-inner"><div class="node-shine"></div></div>
+      <div class="node-label" id="label1">{{NODE_1_SHORT}}</div>
+    </div>
+    <div class="glass-node" id="node2" style="left:50%; top:50%;">
+      <div class="node-glass-inner"><div class="node-shine"></div></div>
+      <div class="node-label" id="label2">{{NODE_2_SHORT}}</div>
+    </div>
+    <div class="glass-node" id="node3" style="left:89.583%; top:50%;">
+      <div class="node-glass-inner"><div class="node-shine"></div></div>
+      <div class="node-label" id="label3">{{PAYOFF_SHORT}}</div>
+    </div>
+  </div>
+
+  <div class="vignette"></div>
+  <div id="caption"></div>
+
+<script>
+  const phases = {{PHASES_JSON}};
+  const caption = document.getElementById('caption');
+  const thread = document.getElementById('thread');
+
+  function revealNode(id) {
+    document.getElementById(id).classList.add('shown');
+  }
+
+  function runPhase(index) {
+    if (index >= phases.length) return;
+    const phase = phases[index];
+    caption.style.opacity = '0';
+    setTimeout(() => {
+      caption.textContent = phase.text;
+      caption.style.opacity = '1';
+    }, 300);
+
+    const lowerLabel = phase.label.toLowerCase();
+    if (lowerLabel.includes('cold open')) {
+      revealNode('node2');
+    } else if (lowerLabel.includes('node 1')) {
+      revealNode('node1');
+    } else if (lowerLabel.includes('payoff')) {
+      thread.style.transition = 'stroke-dashoffset 3s linear';
+      thread.style.strokeDashoffset = '0';
+      revealNode('node3');
+    }
+    setTimeout(() => runPhase(index + 1), phase.duration_ms);
+  }
+  window.onload = () => runPhase(0);
+</script>
+</body>
+</html>

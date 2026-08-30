@@ -1,3 +1,4 @@
+import html
 import json
 import re
 from pathlib import Path
@@ -40,28 +41,78 @@ def _parse_script_sections(script_text):
 def _compute_phase_durations_ms(sections, total_duration_s, min_duration_s=3.0):
     word_counts = [len(text.split()) for _, text in sections]
     total_words = sum(word_counts) or 1
-    raw = [max(min_duration_s, (wc / total_words) * total_duration_s) for wc in word_counts]
-    scale = total_duration_s / sum(raw)
-    return [round(d * scale * 1000) for d in raw]
+    n = len(sections)
+    proportional = [(wc / total_words) * total_duration_s for wc in word_counts]
+
+    # If the floor can't fit for every section no matter how time is split,
+    # enforcing it is impossible -- drop it and use pure proportional
+    # timing instead of collapsing every section to one identical value.
+    if n * min_duration_s > total_duration_s:
+        return [round(d * 1000) for d in proportional]
+
+    below = [i for i, d in enumerate(proportional) if d < min_duration_s]
+    if not below:
+        return [round(d * 1000) for d in proportional]
+
+    # Floor is feasible overall: bring under-floor sections up to the floor,
+    # and take that time only from sections that have room above their own
+    # floor (proportional to how much room each has) -- so the rescale can
+    # never push an already-floored section back below its floor, unlike a
+    # blanket rescale of every value.
+    above = [i for i, d in enumerate(proportional) if d >= min_duration_s]
+    deficit = sum(min_duration_s - proportional[i] for i in below)
+    above_room = sum(proportional[i] - min_duration_s for i in above) or 1
+
+    final = list(proportional)
+    for i in below:
+        final[i] = min_duration_s
+    for i in above:
+        room = proportional[i] - min_duration_s
+        final[i] = min_duration_s + room - (room / above_room) * deficit
+
+    return [round(d * 1000) for d in final]
 
 
-def render_thread_animation(chain, script_text, output_path, domain="science", duration_seconds=40.0):
+TEMPLATE_PATHS = {
+    "default": TEMPLATE_PATH,
+    "ledger": Path(__file__).resolve().parent.parent / "assets" / "thread_animation_ledger.html",
+    "field_notes": Path(__file__).resolve().parent.parent / "assets" / "thread_animation_field_notes.html",
+    "glass_ledger": Path(__file__).resolve().parent.parent / "assets" / "thread_animation_glass_ledger.html",
+}
+# These templates render node labels as HTML text (CSS auto-wraps a
+# fixed-width div) rather than SVG <text>/<tspan> -- feeding them
+# _wrap_svg_text()'s tspan markup would render as broken literal tags.
+HTML_LABEL_TEMPLATES = {"glass_ledger"}
+
+
+def render_thread_animation(chain, script_text, output_path, domain="science", duration_seconds=40.0, template_style="default"):
     sections = _parse_script_sections(script_text)
     if not sections:
         sections = [("Payoff", chain.get("payoff", ""))]
     durations_ms = _compute_phase_durations_ms(sections, duration_seconds)
     phases = [{"label": l, "text": t, "duration_ms": d} for (l, t), d in zip(sections, durations_ms)]
 
-    template = TEMPLATE_PATH.read_text()
-    html = (
+    template_path = TEMPLATE_PATHS.get(template_style, TEMPLATE_PATHS["default"])
+    template = template_path.read_text(encoding="utf-8")
+
+    if template_style in HTML_LABEL_TEMPLATES:
+        node_1_label = html.escape(chain["node_1"])
+        node_2_label = html.escape(chain["node_2"])
+        payoff_label = html.escape(chain["payoff"])
+    else:
+        node_1_label = _wrap_svg_text(chain["node_1"], x=200)
+        node_2_label = _wrap_svg_text(chain["node_2"], x=960)
+        payoff_label = _wrap_svg_text(chain["payoff"], x=1720)
+
+    html_out = (
         template.replace("#2a9d8f", DOMAIN_COLORS.get(domain, "#2a9d8f"))
-        .replace("{{NODE_1_SHORT}}", _wrap_svg_text(chain["node_1"], x=200))
-        .replace("{{NODE_2_SHORT}}", _wrap_svg_text(chain["node_2"], x=960))
-        .replace("{{PAYOFF_SHORT}}", _wrap_svg_text(chain["payoff"], x=1720))
+        .replace("{{NODE_1_SHORT}}", node_1_label)
+        .replace("{{NODE_2_SHORT}}", node_2_label)
+        .replace("{{PAYOFF_SHORT}}", payoff_label)
         .replace("{{PHASES_JSON}}", json.dumps(phases))
     )
     temp_html = Path(output_path).with_suffix(".html")
-    temp_html.write_text(html, encoding="utf-8")
+    temp_html.write_text(html_out, encoding="utf-8")
 
     with sync_playwright() as p:
         browser = p.chromium.launch()

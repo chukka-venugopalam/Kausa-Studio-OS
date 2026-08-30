@@ -19,10 +19,11 @@ class VisualAgent(BaseAgent):
         domain: str = "science",
         duration_seconds: float = 40.0,
         output_dir: str = "output",
+        template_style: str = "default",
     ) -> dict:
         Path(output_dir).mkdir(exist_ok=True)
         output_path = f"{output_dir}/{production_id}_thread.webm"
-        video_path = render_thread_animation(chain, script_text, output_path, domain, duration_seconds)
+        video_path = render_thread_animation(chain, script_text, output_path, domain, duration_seconds, template_style)
 
         self.db.table("productions").update({
             "visual_path": video_path,
