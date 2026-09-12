@@ -4,3 +4,5 @@ pytest==8.*
 python-dotenv==1.*
 playwright
 requests
+numpy
+scipy

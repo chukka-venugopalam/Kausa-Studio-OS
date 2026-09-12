@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; background: #050814; width: 1920px; height: 1080px; overflow: hidden; font-family: 'Palatino Linotype', Georgia, serif; position: relative; }
+
+  /* Faint star field behind everything -- fixed points, not the animated particles. */
+  .starfield {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background-image:
+      radial-gradient(1px 1px at 15% 25%, #F0F4FA 100%, transparent),
+      radial-gradient(1px 1px at 35% 60%, #F0F4FA 100%, transparent),
+      radial-gradient(1px 1px at 55% 15%, #F0F4FA 100%, transparent),
+      radial-gradient(1px 1px at 75% 45%, #F0F4FA 100%, transparent),
+      radial-gradient(1px 1px at 90% 70%, #F0F4FA 100%, transparent),
+      radial-gradient(1px 1px at 10% 80%, #F0F4FA 100%, transparent),
+      radial-gradient(1px 1px at 60% 85%, #F0F4FA 100%, transparent);
+    opacity: 0.5;
+  }
+
+  .particle {
+    position: absolute; border-radius: 50%; background: #E8A33D; opacity: 0;
+    animation: drift linear infinite;
+    box-shadow: 0 0 6px #E8A33D;
+  }
+  @keyframes drift {
+    0% { transform: translateY(0) translateX(0); opacity: 0; }
+    10% { opacity: 0.3; }
+    90% { opacity: 0.3; }
+    100% { transform: translateY(-70px) translateX(15px); opacity: 0; }
+  }
+
+  .vignette {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,5,0.7) 100%);
+    pointer-events: none; z-index: 5;
+  }
+
+  .scene {
+    width: 100%; height: 100%; transform-origin: center center;
+    transition: transform 1s cubic-bezier(.25,.1,.25,1);
+    transform: scale(1);
+    position: relative; z-index: 2;
+  }
+  svg { width: 100%; height: 100%; }
+
+  /* Nodes glow like stars -- soft radial fill, no hard stroke. */
+  .node-circle {
+    fill: #F0F4FA; opacity: 0;
+    transform-box: fill-box; transform-origin: center;
+    transition: opacity 1.2s ease-out;
+    filter: drop-shadow(0 0 14px #F0F4FA) drop-shadow(0 0 28px #E8A33D);
+  }
+  .node-circle.shown { opacity: 1; }
+
+  .node-label {
+    fill: #E8A33D; font-size: 30px; font-weight: 500; font-style: italic; text-anchor: middle; opacity: 0;
+    font-family: 'Palatino Linotype', Georgia, serif;
+    transition: opacity 0.9s ease-out;
+  }
+
+  /* Line is a constellation connector -- thin and starlit. */
+  .thread-path {
+    fill: none; stroke: #F0F4FA; stroke-width: 1; stroke-dasharray: 2000; stroke-dashoffset: 2000;
+    opacity: 0.5;
+  }
+
+  #caption {
+    position: absolute; bottom: 100px; left: 0; width: 100%; text-align: center;
+    color: #F0F4FA; font-size: 40px; font-weight: 400; font-style: italic; padding: 0 240px; box-sizing: border-box;
+    font-family: 'Palatino Linotype', Georgia, serif;
+    text-shadow: 0 0 18px #050814, 0 0 18px #050814;
+    opacity: 0; transition: opacity 0.9s; z-index: 6;
+  }
+</style>
+</head>
+<body>
+  <div class="starfield"></div>
+  <div class="particle" style="left:18%; top:65%; width:2px; height:2px; animation-duration:14s; animation-delay:0s;"></div>
+  <div class="particle" style="left:40%; top:20%; width:2px; height:2px; animation-duration:16s; animation-delay:2.5s;"></div>
+  <div class="particle" style="left:65%; top:75%; width:2px; height:2px; animation-duration:13s; animation-delay:5s;"></div>
+  <div class="particle" style="left:82%; top:30%; width:2px; height:2px; animation-duration:15s; animation-delay:1.2s;"></div>
+  <div class="particle" style="left:8%; top:40%; width:2px; height:2px; animation-duration:17s; animation-delay:3.8s;"></div>
+
+  <div class="scene">
+  <svg viewBox="0 0 1920 1080">
+    <path class="thread-path" id="thread" d="M 200,540 Q 700,440 960,540 Q 1220,640 1720,540" />
+    <circle class="node-circle" id="node1" cx="200" cy="540" r="14" />
+    <text class="node-label" id="label1" x="200" y="620">{{NODE_1_SHORT}}</text>
+    <circle class="node-circle" id="node2" cx="960" cy="540" r="14" />
+    <text class="node-label" id="label2" x="960" y="620">{{NODE_2_SHORT}}</text>
+    <circle class="node-circle" id="node3" cx="1720" cy="540" r="14" />
+    <text class="node-label" id="label3" x="1720" y="620">{{PAYOFF_SHORT}}</text>
+  </svg>
+  </div>
+  <div class="vignette"></div>
+  <div id="caption"></div>
+
+<script>
+  const phases = {{PHASES_JSON}};
+  const caption = document.getElementById('caption');
+  const thread = document.getElementById('thread');
+  const scene = document.querySelector('.scene');
+  const NODE_X = { 1: 200, 2: 960, 3: 1720 };
+  const CENTER_X = 960;
+
+  function focusOn(nodeNum, scale) {
+    if (nodeNum === null) { scene.style.transform = `scale(${scale})`; return; }
+    const dxPct = ((CENTER_X - NODE_X[nodeNum]) / 1920) * 100;
+    scene.style.transform = `scale(${scale}) translate(${dxPct}%, 0%)`;
+  }
+  function revealNode(id, labelId) {
+    const el = document.getElementById(id);
+    const label = document.getElementById(labelId);
+    if (!el.classList.contains('shown')) { el.classList.add('shown'); label.style.opacity = '1'; }
+  }
+  function showCaption(text, delayMs) {
+    caption.style.opacity = '0';
+    setTimeout(() => { caption.textContent = text; caption.style.opacity = '1'; }, delayMs);
+  }
+  function runPhase(index) {
+    if (index >= phases.length) return;
+    const phase = phases[index];
+    const lowerLabel = phase.label.toLowerCase();
+    const cameraMs = Math.min(2800, phase.duration_ms * 0.65);
+    scene.style.transitionDuration = `${cameraMs}ms`;
+    if (lowerLabel.includes('cold open')) { focusOn(2, 1.3); showCaption(phase.text, 300); revealNode('node2','label2'); }
+    else if (lowerLabel.includes('curiosity')) { focusOn(null, 1.1); showCaption(phase.text, 300); }
+    else if (lowerLabel.includes('node 1')) { focusOn(1, 1.3); showCaption(phase.text, 300); revealNode('node1','label1'); }
+    else if (lowerLabel.includes('node 2')) { focusOn(2, 1.25); showCaption(phase.text, 300); }
+    else if (lowerLabel.includes('payoff')) {
+      focusOn(3, 1.3);
+      thread.style.transition = 'stroke-dashoffset 2.6s ease-in-out';
+      thread.style.strokeDashoffset = '0';
+      showCaption(phase.text, 650);
+      setTimeout(() => revealNode('node3','label3'), 500);
+    } else if (lowerLabel.includes('bridge')) { focusOn(null, 1.0); showCaption(phase.text, 300); }
+    else { focusOn(null, 1.0); showCaption(phase.text, 300); }
+    setTimeout(() => runPhase(index + 1), phase.duration_ms);
+  }
+  window.onload = () => runPhase(0);
+</script>
+</body>
+</html>

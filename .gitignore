@@ -6,3 +6,9 @@ __pycache__/
 venv/
 *.egg-info/
 .DS_Store
+
+# Rendered episode outputs are regenerated per-run and grow the repo
+# indefinitely if committed wholesale -- ignored by default. Keep
+# whichever latest example set you want as a reference by committing
+# it explicitly with `git add -f output/<specific-file>`.
+output/

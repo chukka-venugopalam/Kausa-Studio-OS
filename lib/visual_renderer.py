@@ -78,6 +78,12 @@ TEMPLATE_PATHS = {
     "ledger": Path(__file__).resolve().parent.parent / "assets" / "thread_animation_ledger.html",
     "field_notes": Path(__file__).resolve().parent.parent / "assets" / "thread_animation_field_notes.html",
     "glass_ledger": Path(__file__).resolve().parent.parent / "assets" / "thread_animation_glass_ledger.html",
+    "field_guide": Path(__file__).resolve().parent.parent / "assets" / "thread_animation_field_guide.html",
+    "chalkboard": Path(__file__).resolve().parent.parent / "assets" / "thread_animation_chalkboard.html",
+    "blueprint": Path(__file__).resolve().parent.parent / "assets" / "thread_animation_blueprint.html",
+    "neonnoir": Path(__file__).resolve().parent.parent / "assets" / "thread_animation_neonnoir.html",
+    "observatory": Path(__file__).resolve().parent.parent / "assets" / "thread_animation_observatory.html",
+    "watercolor": Path(__file__).resolve().parent.parent / "assets" / "thread_animation_watercolor.html",
 }
 # These templates render node labels as HTML text (CSS auto-wraps a
 # fixed-width div) rather than SVG <text>/<tspan> -- feeding them

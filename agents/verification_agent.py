@@ -26,10 +26,20 @@ class VerificationAgent(BaseAgent):
         draft = call_gemini(prompt)
 
         # Append to whatever sources already exist (idea_agent.py seeds real
-        # ones at creation time) instead of clobbering them -- sources is a
-        # jsonb array of {type, url_or_ref} per schema.sql, not free text.
+        # ones at creation time) instead of clobbering them -- sources is
+        # SUPPOSED to be a jsonb array of {type, url_or_ref} per schema.sql,
+        # but idea_generation_structured.md doesn't strictly enforce that
+        # shape in the prompt, so Gemini can legally return a plain string
+        # or an array of strings instead. Normalize rather than crash --
+        # this data shape drift is a real, separate issue in the prompt
+        # itself (see prompts/idea_generation_structured.md), not something
+        # to silently paper over without also flagging it there.
         existing = self.db.table("chains").select("sources").eq("id", chain_id).execute()
-        sources = (existing.data[0].get("sources") or []) if existing.data else []
+        raw_sources = (existing.data[0].get("sources") or []) if existing.data else []
+        if isinstance(raw_sources, list):
+            sources = raw_sources
+        else:
+            sources = [{"type": "idea_agent_seed", "url_or_ref": str(raw_sources)}]
         sources.append({"type": "verification_agent_draft", "url_or_ref": draft})
 
         wiki = self._fetch_wikipedia_crosscheck(claim)
