@@ -2,8 +2,12 @@
 #   1. Supabase free projects auto-pause after 7 days with no API
 #      activity -- this pings it every 3 days so that never triggers.
 #   2. Supabase's free tier has NO automatic backups -- this exports
-#      the dataset (the actual sellable IP) as a safety net, since
-#      nothing else in this architecture backs it up otherwise.
+#      the dataset as a safety net (GitHub artifact, 90-day retention;
+#      graduate to a real off-site backup once the data is worth more).
+#
+# Fails LOUDLY: missing secrets or any non-2xx response fails the job
+# with the HTTP body in the log (plain `curl` exits 0 on HTTP errors,
+# which would upload an error message as a "backup").
 name: Keepalive and Backup
 
 on:
@@ -11,15 +15,23 @@ on:
     - cron: "0 6 */3 * *"  # every 3 days at 06:00 UTC
   workflow_dispatch:
 
+env:
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
 jobs:
   keepalive:
     runs-on: ubuntu-latest
     steps:
+      - name: Check required secrets
+        run: |
+          [ -n "$SUPABASE_URL" ] || { echo "::error::Repo secret SUPABASE_URL is missing/empty (Settings > Secrets and variables > Actions)"; exit 1; }
+          [ -n "$SUPABASE_KEY" ] || { echo "::error::Repo secret SUPABASE_SERVICE_ROLE_KEY is missing/empty"; exit 1; }
       - name: Ping Supabase to prevent auto-pause
         run: |
-          curl -X POST "${{ secrets.SUPABASE_URL }}/rest/v1/keepalive_pings" \
-            -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+          curl --fail-with-body -sS -X POST "$SUPABASE_URL/rest/v1/keepalive_pings" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
             -H "Content-Type: application/json" \
             -d "{}"
 
@@ -27,18 +39,17 @@ jobs:
     runs-on: ubuntu-latest
     needs: keepalive
     steps:
-      - name: Dump chains + chain_links + productions to a CSV artifact
+      - name: Export core tables as JSON
         run: |
-          curl "${{ secrets.SUPABASE_URL }}/rest/v1/chains?select=*" \
-            -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-            -o chains-backup.json
+          mkdir backup
+          for t in chains chain_links productions episodes; do
+            curl --fail-with-body -sS "$SUPABASE_URL/rest/v1/$t?select=*" \
+              -H "apikey: $SUPABASE_KEY" \
+              -H "Authorization: Bearer $SUPABASE_KEY" \
+              -o "backup/$t.json"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: kausa-dataset-backup-${{ github.run_id }}
-          path: chains-backup.json
+          path: backup/
           retention-days: 90
-          # A GitHub Actions artifact is a reasonable free stopgap, not
-          # a real backup strategy long-term -- graduate this to a
-          # proper off-site backup once the dataset is worth more than
-          # a 90-day retention window.
