@@ -24,9 +24,9 @@ Given a topic, this pipeline:
    approves or rejects every chain before it becomes canon** — this
    is a permanent, deliberate gate, not a placeholder (see
    ARCHITECTURE.md §3 for why).
-3. **Writes an episode script** in a fixed beat structure (Cold Open →
-   Curiosity → Node 1 → Node 2 → Payoff → Bridge → CTA), again with a
-   human approval gate before it's used.
+3. **Writes an episode script** with a per-episode structure (hook style,
+   section count 3-6 and labels chosen by the model per chain), again
+   with a human approval gate before it's used.
 4. **Renders the core visual** — a three-node animated "thread"
    diagram — fully automatically via Playwright (headless Chromium),
    in any of 10 distinct visual styles (see below).
@@ -216,10 +216,9 @@ the `STYLES` dict at the bottom of the file.
 - **Narration and captions are still a manual step**, done by hand in
   Adobe Express (or any editor) after this pipeline's output — see
   ARCHITECTURE.md for the exact manual steps currently used.
-- **Script structure is currently fixed** — every episode follows the
-  identical seven-beat shape with the same opening rule ("open with
-  the surprising node, never the obvious one"). Worth varying per
-  episode; see `prompts/script_writing.md`.
+- **Script structure now varies per episode** (`prompts/script_writing.md`).
+  Still review drafts by hand: the model may drift back toward a
+  repeated pattern over many episodes.
 - Analytics/comment-mining agents are built to receive real platform
   data (`platform_metrics`, `comments`) but nothing yet supplies that
   data, since it depends on the publishing agent existing first.

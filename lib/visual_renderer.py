@@ -24,7 +24,7 @@ def _wrap_svg_text(text, x, max_chars_per_line=20, max_lines=2, line_height=38):
     lines = lines[:max_lines]
     if truncated:
         lines[-1] = lines[-1].rstrip() + "…"
-    return "".join(f'<tspan x="{x}" dy="{0 if i == 0 else line_height}">{l}</tspan>' for i, l in enumerate(lines))
+    return "".join(f'<tspan x="{x}" dy="{0 if i == 0 else line_height}">{html.escape(l, quote=False)}</tspan>' for i, l in enumerate(lines))
 
 
 def _parse_script_sections(script_text):
@@ -36,6 +36,27 @@ def _parse_script_sections(script_text):
         if text:
             sections.append((label, text))
     return sections
+
+
+def _beat_roles(n):
+    """Templates trigger node reveals / thread draw by matching the phase
+    label against fixed beat names ('cold open', 'node 1', 'payoff', ...).
+    Scripts now choose their own section labels and count, so map sections
+    to beat roles by POSITION: first = hook (reveals the surprising node),
+    last body section before a close = payoff. prompts/script_writing.md
+    enforces that order."""
+    if n <= 1:
+        return ["Payoff"]
+    if n == 2:
+        return ["Cold Open", "Payoff"]
+    if n == 3:
+        return ["Cold Open", "Node 1", "Payoff"]
+    middle_pool = ["Node 1", "Node 2", "Curiosity", "Bridge"]
+    k = n - 3
+    middles = {1: ["Node 1"], 2: ["Node 1", "Node 2"]}.get(k)
+    if middles is None:
+        middles = ["Curiosity", "Node 1", "Node 2"] + ["Bridge"] * (k - 3)
+    return ["Cold Open"] + middles + ["Payoff", "CTA"]
 
 
 def _compute_phase_durations_ms(sections, total_duration_s, min_duration_s=3.0):
@@ -96,7 +117,11 @@ def render_thread_animation(chain, script_text, output_path, domain="science", d
     if not sections:
         sections = [("Payoff", chain.get("payoff", ""))]
     durations_ms = _compute_phase_durations_ms(sections, duration_seconds)
-    phases = [{"label": l, "text": t, "duration_ms": d} for (l, t), d in zip(sections, durations_ms)]
+    roles = _beat_roles(len(sections))
+    phases = [
+        {"label": role, "title": l, "text": t, "duration_ms": d}
+        for role, (l, t), d in zip(roles, sections, durations_ms)
+    ]
 
     template_path = TEMPLATE_PATHS.get(template_style, TEMPLATE_PATHS["default"])
     template = template_path.read_text(encoding="utf-8")
